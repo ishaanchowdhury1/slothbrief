@@ -1,0 +1,17 @@
+21/10/2026, 08:15 - Messages and calls are end-to-end encrypted. No one outside of this chat, not even WhatsApp, can read or listen to them.
+21/10/2026, 08:20 - Rohan: Good morning everyone! ☀️
+21/10/2026, 08:22 - Priya: gm
+21/10/2026, 08:23 - Aman: Good morning sir 🙏
+21/10/2026, 08:25 - Tanmay: <Media omitted>
+21/10/2026, 08:26 - Rohan: 😂😂😂
+21/10/2026, 08:30 - Prof. Sen: Dear students, the problem set for Dynamic Programming (Assignment 3) is now live on the portal.
+21/10/2026, 08:31 - Prof. Sen: Submission deadline is kal 11:59 pm tak. No late extensions will be entertained.
+21/10/2026, 08:35 - Priya: Sir, will question 4 require memoization or bottom-up tabulation?
+21/10/2026, 08:38 - Prof. Sen: Either approach is acceptable as long as time complexity is O(N*W).
+21/10/2026, 08:45 - Tanmay: Ishaan, did you understand how to handle the edge cases in question 4? Please check once.
+21/10/2026, 08:48 - Ishaan: Haan, I tested with 0 capacity. Kal morning lab me discuss kar lenge.
+21/10/2026, 08:50 - Riya: Okay, I'll prepare the sample testcase diagram for the team.
+21/10/2026, 09:00 - Aman: 👍
+21/10/2026, 09:02 - Rohan: Thanks Riya!
+21/10/2026, 09:10 - Prof. Sen: Reminder: Lab Quiz 2 is scheduled for Friday at 10:00 am in Lab 3.
+21/10/2026, 09:15 - Priya: Noted sir, thank you!
