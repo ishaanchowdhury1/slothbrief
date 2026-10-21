@@ -123,7 +123,7 @@ def test_unrecognized_nonempty_input_raises():
 
 
 def test_sample_export_has_expected_entries():
-    sample = Path("sample_data/parser_samples.txt").read_text(
+    sample = Path("tests/fixtures/parser_samples.txt").read_text(
         encoding="utf-8"
     )
 
