@@ -1,179 +1,111 @@
 # 🦥 SlothBrief
 
-> **"Read your group chats overnight so you don't have to."**  
-> Built for the **DEV Hacktoberfest Open-Source AI Challenge: Week 3 – Slow and Steady**  
-> *Target Category: Best Use of Gemma*
+**Read your group chats overnight so you don't have to.**
 
-[![Tests](https://img.shields.io/badge/pytest-64%20passed-brightgreen.svg)](#testing--privacy-verification)
-[![Model](https://img.shields.io/badge/Model-Google%20Gemma%203%20(4B)-blue.svg)](https://ai.google.dev/gemma)
-**Local-first:** Ollama inference runs on your machine.
-[![License](https://img.shields.io/badge/License-Apache%202.0-lightgrey.svg)](LICENSE)
+A local-first WhatsApp chat summariser. It reads exported group chats on your computer, drops the noise, and shows a short brief plus a "Needs You" list: deadlines, payment requests and questions aimed at you. The AI part uses Gemma 3 4B through Ollama.
 
----
+Built for the DEV Hacktoberfest Open-Source AI Challenge, Week 3 ("Slow and Steady").
 
-## ☕ Why SlothBrief?
+**Status: working prototype.** Tested on three small fake chats, not on real group chats at scale.
 
-Group chats can bury useful deadlines, questions, and payment reminders in everyday chatter.
-- Good morning forwards & sunset photos
-- Memes & sticker spam
-- Endless chains of *"ok"*, *"done"*, *"👍"*
+## The problem
 
-Hidden underneath that pile are the **3 things that actually matter**:
-1. An academic assignment deadline: *"kal 11:59 pm tak submit karna hai"*
-2. A bill payment due: *"Please send ₹500 for wifi via GPay"*
-3. Someone directly asking you a question: *"Ishaan, did you push the commit?"*
+Group chats bury useful items under greetings, memes and "ok"/"👍" replies. SlothBrief pulls out the few things that matter: an assignment deadline ("kal 11:59 pm tak submit karna hai"), a payment request ("please send ₹500 for wifi via GPay"), or a question addressed to you ("Ishaan, did you push the commit?").
 
-**SlothBrief channels your inner sloth.** It runs locally on your Mac while you sleep, filters out the clutter, reads group chats using a local **Google Gemma 3** model, resolves relative deadlines into real calendar dates, and delivers a 2-line executive digest + an actionable **"Needs You"** alert at 7:00 AM.
-
----
-
-## 🏗️ Architecture
+## How it works
 
 ```mermaid
 flowchart TD
-    A["WhatsApp Export (.txt)"] --> B["Parser (Android / iOS)"]
-    B --> C["ChatStore (SQLite Deduplication)"]
-    C --> D["Noise Filter (Zero-LLM Heuristic)"]
-    D -- "Filters obvious chat noise" --> E["Chunker & Map-Reduce"]
-    E --> F["Local Ollama (Gemma 3:4b)"]
-    F --> G["Summary & Highlights"]
-    D --> H["'Needs You' Extractor"]
-    H --> I["Hinglish Relative Date Resolver"]
-    H --> J["Payment Amount Extractor (₹/Rs)"]
-    H --> K["User Mentions & Direct Asks"]
-    G & H --> L["Grounding Guard (Hallucination Filter)"]
-    L --> M["Morning Brief Cards (Streamlit UI)"]
-    L --> N["Overnight Headless Runner (7 AM launchd)"]
-    N --> O["macOS Native Notification"]
+    A["WhatsApp export (.txt)"] --> B["Parser (Android / iOS)"]
+    B --> C["ChatStore (SQLite, de-duplication)"]
+    C --> D["Noise filter (no LLM)"]
+    D --> E["Chunker + map-reduce summary"]
+    E --> F["Local Ollama (gemma3:4b)"]
+    F --> G["Summary and highlights"]
+    D --> H["'Needs You' extractor (rules)"]
+    H --> I["Hinglish relative-date resolver"]
+    G & H --> L["Grounding check"]
+    L --> M["Streamlit morning brief"]
+    L --> N["Overnight runner (macOS launchd, 7 AM)"]
+    N --> O["macOS notification"]
 ```
 
----
+## Features
 
-## ✨ Key Features
+- **Noise filter (no LLM):** removes greetings, standalone emojis, "<Media omitted>" lines, deleted messages and one-word acknowledgements. It keeps messages with question marks, links, numbers, amounts, dates or your names.
+- **"Needs You" extraction:** rule-based detection of deadlines, UPI/GPay/Splitwise payment requests and direct questions or mentions of your name and nicknames.
+- **Hinglish dates:** resolves words like "kal", "parso", "today" and "shaam 5 baje" into real dates, relative to when the message was sent.
+- **Grounding check:** every extracted item must include a quote that appears in the chat text. Items whose quote is not found are dropped and counted. This stops invented quotes. It does **not** prove the task itself is correct.
+- **Structured model output:** the model's JSON is validated with Pydantic, with one repair retry.
+- **Overnight run:** `overnight.py` processes new exports in `~/SlothBrief/inbox/` and sends a macOS notification. A launchd example is in `com.ishaan.slothbrief.plist`.
+- **Local history:** summaries and message cursors are stored in SQLite.
 
-### 1. 🚨 "Needs You" First
-Instead of burying tasks inside a wall of text, SlothBrief pulls out what requires your personal attention:
-- **Hinglish Relative Deadlines:** Automatically resolves *"kal 11:59 pm tak"* sent on Oct 21 into `2026-10-22 23:59`. Handles *"parso"*, *"today"*, *"shaam 5 baje"*, and 24h formats.
-- **Payment Dues:** Detects UPI, GPay, and Splitwise requests (`₹899 wifi bill`, `₹350 snacks`).
-- **Direct Questions & Mentions:** Flags questions addressed to your configured name/nicknames.
+## Privacy
 
-### 2. 🛡️ Grounding Guard (Evidence Grounding Guard)
-LLMs occasionally hallucinate tasks. SlothBrief implements an strict **Evidence Grounding Filter**:
-- Every extracted task must provide verbatim snippet evidence from the raw export.
-- Any model output whose evidence cannot be substring-verified in the source message corpus is discarded.
-- Logs dropped hallucinations for total transparency.
+Summaries run on your own Ollama server, so chat text is not sent to a cloud AI service. `tests/test_privacy.py` runs the parser, noise filter, extractor, grounding check and database code with every non-local network connection blocked. This is a useful regression check, not a formal guarantee. It does not exercise the Ollama call or the Streamlit server itself.
 
-### 3. ⚡ Local Noise Pre-Filter (Reduces input with a heuristic pre-filter)
-Runs a zero-cost heuristic filter *before* LLM inference:
-- Strips forwarded greetings, standalone emojis, sticker notices (`<Media omitted>`), deleted messages, and single-word acknowledgments (`ok`, `k`, `done`, `👍`).
-- Preserves messages with question marks, URLs, numbers, amounts, dates, or personal names.
+## Limitations
 
-### 4. 🔒 Zero-Network Privacy Guarantee
-Your private personal and family chats **never touch a third-party server or cloud API**.
-Uses a local Ollama model for inference; the privacy test covers the Python pipeline it exercises.
-- Verified by a strict automated test (`tests/test_privacy.py`) that monkeypatches the OS socket layer to fail if any external connection is attempted.
+- Only tested on three small, fake sample chats in `sample_data/`.
+- `eval.py` reports message counts, time saved and local model speed for those chats. It is **not** an accuracy benchmark.
+- "Minutes saved" is an estimate: skipped words divided by 200 words per minute.
+- The date and payment extraction rules cover common patterns and will miss others.
+- Gemma 3 4B can write a wrong or vague summary. Check anything important.
+- The overnight runner and notifications are macOS only. The rest runs on Linux too.
 
-### 5. ⏰ 7:00 AM Automated Overnight Run
-Includes a native macOS `launchd` plist (`com.ishaan.slothbrief.plist`) and headless runner (`overnight.py`):
-- Drops export files into `~/SlothBrief/inbox/`.
-- Processes new messages at 7:00 AM daily.
-- Sends a macOS desktop banner notification: *"3 groups read. 2 items need you. ~24 min saved."*
+## Quick start
 
----
+Requires Python 3.11+ and [Ollama](https://ollama.com).
 
-## 📊 Local Gemma 3 vs Closed Cloud APIs
-
-| Metric | Local Gemma 3:4b (SlothBrief) | Closed Cloud LLMs (GPT-4o / Claude) |
-|---|---|---|
-| **Privacy & Egress** | **Local Ollama inference; zero chat history leaves your Mac** | Leaks private chat exports to third-party servers |
-| **Running Cost** | **$0.00 Forever (free open weights)** | Recurring API billing ($0.02 - $0.06 per daily export) |
-| **Offline Operation** | **Works on airplane mode / no Wi-Fi** | Fails without active internet connection |
-| **RAM Footprint** | ~3.3 GB (fits easily on MacBook Air) | N/A (runs on cloud servers) |
-| **Evidence Grounding** | **Strict Grounding Guard rejects unsupported tasks** | Prone to conversational hallucination |
-| **Customizability** | **Local prompt tuning & model swappability** | Locked into vendor terms and rate limits |
-
----
-
-## 🚀 Quickstart
-
-### 1. Prerequisites
-- macOS (tested on Apple Silicon M-series) or Linux
-- Python 3.11+
-- [Ollama](https://ollama.com/) installed and running:
-  ```bash
-  ollama pull gemma3:4b
-  ```
-
-### 2. Setup
 ```bash
-git clone https://github.com/ishaan-sloth/slothbrief.git
-cd slothbrief
+ollama pull gemma3:4b
 
+git clone https://github.com/ishaanchowdhury1/slothbrief.git
+cd slothbrief
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-```
 
-### 3. Run the Streamlit Interface
-```bash
 ./run_app.sh
 ```
-Or:
-```bash
-streamlit run slothbrief/app.py
-```
-Open [http://localhost:8501](http://localhost:8501) in your browser. You can upload any WhatsApp export or test immediately with the included sample datasets.
 
-### 4. Headless Overnight Run
+Open http://localhost:8501 and upload a WhatsApp export, or try the files in `sample_data/`.
+
+### Overnight run (macOS)
+
 ```bash
 python overnight.py --inbox sample_data --briefs briefs
 ```
-Daily briefs are saved to `briefs/YYYY-MM-DD.md` and trigger a macOS system notification.
 
----
+To run it daily at 7 AM, edit the paths in `com.ishaan.slothbrief.plist` (replace `YOUR_USERNAME`), copy it to `~/Library/LaunchAgents/`, then run `launchctl load ~/Library/LaunchAgents/com.ishaan.slothbrief.plist`.
 
-## 🧪 Testing & Privacy Verification
+## Tests
 
-Run the entire automated test suite (64 unit and integration tests):
 ```bash
 python -m pytest -v
 ```
 
-Run the benchmark evaluation script:
-```bash
-python eval.py
+69 tests cover the parser, noise filter, action extraction, grounding check, metrics, store and the local-network check. They do not need Ollama. `python eval.py` does need Ollama running.
+
+## Project structure
+
+```text
+slothbrief/
+  parser.py        WhatsApp .txt parser (Android, iOS, multi-line)
+  noise_filter.py  Pre-filter, no LLM
+  actions.py       "Needs You" rules, Hinglish dates, grounding check
+  summarizer.py    Map-reduce chunk summariser
+  llm.py           Ollama client with Pydantic validation
+  metrics.py       Words skipped and time saved
+  store.py         SQLite de-duplication and history
+  prompts.py       Prompt templates
+  app.py           Streamlit morning brief
+overnight.py       Headless runner and macOS notification
+eval.py            Counts and speed report on the sample chats
+tests/             pytest suite
+sample_data/       Fake demo chats
 ```
 
----
+## Author and licence
 
-## 📁 Repository Structure
-
-```
-SlothBrief/
-├── slothbrief/
-│   ├── parser.py          # WhatsApp .txt export parser (iOS/Android/multiline)
-│   ├── noise_filter.py    # Zero-LLM pre-filter (greetings, emojis, forwards)
-│   ├── actions.py         # 'Needs You' extraction + Hinglish date resolver + Grounding guard
-│   ├── summarizer.py      # Map-reduce chunk summarizer
-│   ├── llm.py             # Ollama client with Pydantic JSON validation
-│   ├── metrics.py         # Words skipped & time-saved calculator
-│   ├── store.py           # SQLite message deduplication & cursor tracking
-│   ├── prompts.py         # System prompt templates
-│   └── app.py             # Streamlit morning dashboard & history viewer
-├── overnight.py           # Headless 7:00 AM runner + macOS notification
-├── com.ishaan.slothbrief.plist # macOS launchd automation daemon
-├── eval.py                # Evaluation benchmark suite
-├── tests/                 # 64 pytest cases (privacy, parser, actions, noise, store)
-├── sample_data/           # Curated realistic fake demo exports (DSA, GDG Club, Flatmates)
-├── run_app.sh             # One-click start script
-└── README.md
-```
-
----
-
-## 🏆 Hacktoberfest 2026 Submission
-
-- **Challenge:** [Hacktoberfest Open-Source AI Challenge: Week 3 (Slow & Steady)](https://dev.to/challenges/hacktoberfest-week3-2026-10-19)
-- **Category:** Best Use of Gemma
-- **Author:** Ishaan (B.Tech student, Kolkata, India)
-- **License:** Apache 2.0
+Ishaan Chowdhury, B.Tech CSE student, Kolkata. MIT licence.
