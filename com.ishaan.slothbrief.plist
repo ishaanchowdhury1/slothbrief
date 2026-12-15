@@ -3,11 +3,12 @@
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>com.ishaan.slothbrief</string>
+    <string>com.slothbrief.overnight</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/Users/krishna/SlothBrief/.venv/bin/python</string>
-        <string>/Users/krishna/SlothBrief/overnight.py</string>
+        <!-- Replace krishna with your macOS username, and fix the folder if you cloned elsewhere. -->
+        <string>/Users/krishna/slothbrief/.venv/bin/python</string>
+        <string>/Users/krishna/slothbrief/overnight.py</string>
     </array>
     <key>StartCalendarInterval</key>
     <dict>
@@ -17,8 +18,8 @@
         <integer>0</integer>
     </dict>
     <key>StandardOutPath</key>
-    <string>/Users/krishna/SlothBrief/overnight.log</string>
+    <string>/Users/krishna/slothbrief/overnight.log</string>
     <key>StandardErrorPath</key>
-    <string>/Users/krishna/SlothBrief/overnight_error.log</string>
+    <string>/Users/krishna/slothbrief/overnight_error.log</string>
 </dict>
 </plist>
