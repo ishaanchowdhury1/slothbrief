@@ -112,3 +112,25 @@ def test_cannot_save_digest_with_foreign_message_id(store):
 
     # The failed operation must not consume the Family message.
     assert len(store.get_unprocessed("Family")) == 1
+
+
+def test_overlapping_duplicate_import_inserts_only_new_messages(store):
+    first = [msg(1, "Assignment due tomorrow"), msg(2, "Lab moved to room 3")]
+    second = [msg(2, "Lab moved to room 3"), msg(3, "Quiz on Friday at 10 am")]
+
+    assert store.import_messages("College", first) == 2
+    assert store.import_messages("College", second) == 1
+
+    # Re-importing the exact same messages with Unicode/emoji also deduplicates.
+    unicode_msg = [msg(4, "Notes sent 🚀", sender="Zoë 🌟")]
+    assert store.import_messages("College", unicode_msg) == 1
+    assert store.import_messages("College", unicode_msg) == 0
+
+    unprocessed = store.get_unprocessed("College")
+    assert [item.message.text for item in unprocessed] == [
+        "Assignment due tomorrow",
+        "Lab moved to room 3",
+        "Quiz on Friday at 10 am",
+        "Notes sent 🚀",
+    ]
+

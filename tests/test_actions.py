@@ -172,3 +172,80 @@ def test_filter_grounded_items_drops_hallucinations():
     assert len(grounded) == 1
     assert grounded[0].task == "Submit final slide deck"
     assert dropped == 1
+
+
+def test_hinglish_deadlines_kal_parso_aaj_resolve_from_fixed_sent_date():
+    sent_date = datetime(2026, 3, 30, 14, 0)  # Month-end boundary: March has 31 days
+
+    assert resolve_relative_deadline("Aaj report submit karna hai", sent_date) == "2026-03-30"
+    assert resolve_relative_deadline("Kal assignment deadline hai", sent_date) == "2026-03-31"
+    assert resolve_relative_deadline("Parso quiz hai", sent_date) == "2026-04-01"
+    assert resolve_relative_deadline("Parso shaam 6 baje meeting hai", sent_date) == "2026-04-01 18:00"
+    assert resolve_relative_deadline("Aaj 9:30 pm tak submit", sent_date) == "2026-03-30 21:30"
+    assert resolve_relative_deadline("Kal 10 am exam", sent_date) == "2026-03-31 10:00"
+
+
+def test_grounding_check_drops_altered_and_missing_quotes():
+    source_messages = [
+        msg("Sneha", "Please submit the proposal by Friday 5 pm.", 1),
+    ]
+
+    exact_quote = ActionItem(
+        task="Submit proposal",
+        owner="Sneha",
+        evidence="submit the proposal by Friday 5 pm",
+    )
+    altered_quote = ActionItem(
+        task="Submit proposal early",
+        owner="Sneha",
+        evidence="submit the proposal by Thursday 5 pm",
+    )
+    fabricated_quote = ActionItem(
+        task="Send bank details",
+        owner="Sneha",
+        evidence="Transfer ₹2000 to my account tonight",
+    )
+
+    grounded, dropped = filter_grounded_items(
+        [exact_quote, altered_quote, fabricated_quote],
+        source_messages,
+    )
+
+    assert [item.task for item in grounded] == ["Submit proposal"]
+    assert dropped == 2
+
+
+def test_extract_action_items_drops_ungrounded_model_quotes(monkeypatch):
+    from slothbrief.actions import extract_action_items
+    from slothbrief.llm import ActionItemsResult
+
+    source_messages = [
+        msg("Tanmay", "Ishaan, please check question 4 before lab.", 1),
+    ]
+
+    def fake_validated_actions(_prompt):
+        return ActionItemsResult(
+            needs_you=[
+                ActionItem(
+                    category="question",
+                    task="Check question 4",
+                    owner="Tanmay",
+                    evidence="please check question 4 before lab",
+                ),
+                ActionItem(
+                    category="payment",
+                    task="Pay ₹999 for dinner",
+                    owner="Tanmay",
+                    evidence="Ishaan owes ₹999 for dinner tonight",
+                ),
+            ],
+            action_items=[],
+        )
+
+    monkeypatch.setattr("slothbrief.actions.validated_actions", fake_validated_actions)
+    result = extract_action_items(source_messages, user_names=["Ishaan"])
+
+    assert len(result.needs_you) == 1
+    assert result.needs_you[0].task == "Check question 4"
+    assert result.unsupported_items_dropped == 1
+
