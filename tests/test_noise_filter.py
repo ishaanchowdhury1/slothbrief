@@ -104,3 +104,73 @@ def test_filter_returns_kept_and_skipped():
         "Good morning",
         "ok",
     ]
+
+
+def test_noise_only_chat_skips_everything():
+    from slothbrief.metrics import calculate_metrics
+    from slothbrief.parser import parse_whatsapp_export
+
+    chat = (
+        "21/10/2026, 08:00 - Messages and calls are end-to-end encrypted.\n"
+        "21/10/2026, 08:05 - Rohan: Good morning!\n"
+        "21/10/2026, 08:06 - Priya: gm\n"
+        "21/10/2026, 08:07 - Aman: <Media omitted>\n"
+        "21/10/2026, 08:08 - Riya: This message was deleted\n"
+        "21/10/2026, 08:09 - Kabir: 😂😂😂\n"
+        "21/10/2026, 08:10 - Sneha: ok\n"
+    )
+
+    messages = parse_whatsapp_export(chat)
+    result = filter_messages(messages, names=["Ishaan"])
+    metrics = calculate_metrics(messages, result.kept, result.skipped)
+
+    assert result.kept == []
+    assert len(result.skipped) == len(messages)
+    assert metrics.noise_reduction_percent == 100.0
+
+
+def test_unicode_and_emoji_name_retained_by_noise_filter():
+    messages = [
+        ChatMessage(
+            timestamp=datetime(2026, 10, 21, 9, 0),
+            sender="Riya 🌟",
+            text="gm",
+            kind="message",
+        ),
+        ChatMessage(
+            timestamp=datetime(2026, 10, 21, 9, 1),
+            sender="Aarav 🚀",
+            text="Zoë Müller, notes ready",
+            kind="message",
+        ),
+        ChatMessage(
+            timestamp=datetime(2026, 10, 21, 9, 2),
+            sender="রিয়া",
+            text="Good morning Zoë 😊",
+            kind="message",
+        ),
+    ]
+
+    result = filter_messages(messages, names=["Zoë Müller", "Zoë 😊"])
+
+    assert len(result.kept) == 2
+    assert len(result.skipped) == 1
+    assert result.skipped[0].sender == "Riya 🌟"
+
+
+def test_actionable_clue_overrides_noise_classification():
+    # Without _has_actionable_clue, these would be dropped because their
+    # stripped form is in GREETINGS/ACKNOWLEDGEMENTS or kind is media/deleted.
+    assert not is_noise(make_message("gm?"), names=[])
+    assert not is_noise(make_message("done?"), names=[])
+    assert not is_noise(make_message("ok?", kind="message"), names=[])
+    assert not is_noise(
+        make_message("<Media omitted> Ishaan, check this?", kind="media"),
+        names=["Ishaan"],
+    )
+    assert not is_noise(
+        make_message("Forwarded: ok ₹500"),
+        names=[],
+    )
+
+

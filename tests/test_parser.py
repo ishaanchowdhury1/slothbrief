@@ -139,3 +139,72 @@ def test_sample_export_has_expected_entries():
     assert messages[4].kind == "deleted"
     assert messages[6].kind == "system"
     assert messages[7].kind == "system"
+
+
+def test_empty_export_pipeline_handles_gracefully(tmp_path):
+    from slothbrief.actions import extract_action_items
+    from slothbrief.metrics import calculate_metrics
+    from slothbrief.noise_filter import filter_messages
+    from slothbrief.store import ChatStore
+
+    messages = parse_whatsapp_export("\ufeff   \n\t\n")
+    assert messages == []
+
+    filtered = filter_messages(messages, names=["Ishaan"])
+    assert filtered.kept == []
+    assert filtered.skipped == []
+
+    metrics = calculate_metrics(messages, filtered.kept, filtered.skipped)
+    assert metrics.total_messages == 0
+    assert metrics.noise_reduction_percent == 0.0
+    assert metrics.minutes_saved == 0.0
+
+    actions = extract_action_items(filtered.kept, user_names=["Ishaan"])
+    assert actions.needs_you == []
+    assert actions.action_items == []
+    assert actions.unsupported_items_dropped == 0
+
+    store = ChatStore(tmp_path / "empty.sqlite3")
+    assert store.import_messages("EmptyGroup", messages) == 0
+
+
+def test_unicode_and_emoji_sender_names():
+    chat = (
+        "21/10/2026, 09:00 - রিয়া 🌟: কাল meeting আছে?\n"
+        "21/10/2026, 09:02 - Zoë Müller 🚀: Yes, at 10:30 am.\n"
+        "[21/10/26, 9:05 am] Aarav 😎: Okay\n"
+    )
+
+    messages = parse_whatsapp_export(chat)
+
+    assert len(messages) == 3
+    assert messages[0].sender == "রিয়া 🌟"
+    assert messages[0].text == "কাল meeting আছে?"
+    assert messages[1].sender == "Zoë Müller 🚀"
+    assert messages[2].sender == "Aarav 😎"
+
+
+def test_multiline_message_with_continuation_clue_is_kept():
+    from slothbrief.noise_filter import filter_messages
+
+    chat = (
+        "21/10/2026, 10:00 - Tanmay: Hey everyone\n"
+        "Please submit the lab sheet here:\n"
+        "https://example.com/lab-3\n"
+        "21/10/2026, 10:02 - Rohan: ok\n"
+    )
+
+    messages = parse_whatsapp_export(chat)
+    assert len(messages) == 2
+    assert messages[0].text == (
+        "Hey everyone\n"
+        "Please submit the lab sheet here:\n"
+        "https://example.com/lab-3"
+    )
+
+    filtered = filter_messages(messages, names=["Ishaan"])
+    assert len(filtered.kept) == 1
+    assert filtered.kept[0].sender == "Tanmay"
+    assert len(filtered.skipped) == 1
+    assert filtered.skipped[0].sender == "Rohan"
+

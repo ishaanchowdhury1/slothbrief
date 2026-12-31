@@ -1,5 +1,7 @@
 # 🦥 SlothBrief
 
+[![Tests](https://github.com/ishaanchowdhury1/slothbrief/actions/workflows/tests.yml/badge.svg)](https://github.com/ishaanchowdhury1/slothbrief/actions/workflows/tests.yml)
+
 **Read your group chats overnight so you don't have to.**
 
 A local-first WhatsApp chat summariser. It reads exported group chats on your computer, drops the noise, and shows a short brief plus a "Needs You" list: deadlines, payment requests and questions aimed at you. The AI part uses Gemma 3 4B through Ollama.
@@ -85,7 +87,7 @@ To run it daily at 7 AM, edit the paths in `com.ishaan.slothbrief.plist` (replac
 python -m pytest -v
 ```
 
-69 tests cover the parser, noise filter, action extraction, grounding check, metrics, store and the local-network check. They do not need Ollama. `python eval.py` does need Ollama running.
+82 tests cover the parser, noise filter, action extraction, Hinglish deadline resolution, grounding check, model JSON repair retry, metrics, store deduplication and the local-network check. They do not need Ollama. `python eval.py` does need Ollama running.
 
 ## Project structure
 
