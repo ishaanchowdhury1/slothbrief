@@ -4,6 +4,8 @@
 
 **Read your group chats overnight so you don't have to.**
 
+Live demo: https://slothbrief-demo.streamlit.app/ (demo mode, scripted summary)
+
 A local-first WhatsApp chat summariser. It reads exported group chats on your computer, drops the noise, and shows a short brief plus a "Needs You" list: deadlines, payment requests and questions aimed at you. The AI part uses Gemma 3 4B through Ollama.
 
 Built for the DEV Hacktoberfest Open-Source AI Challenge, Week 3 ("Slow and Steady").
@@ -84,6 +86,10 @@ SLOTHBRIEF_DEMO=1 streamlit run slothbrief/app.py
 Demo mode activates when `SLOTHBRIEF_DEMO=1` is set, or automatically if the local Ollama server is unreachable. It loads the three fake chats from `sample_data/` via the **Load sample chat** selector and clearly labels its output **"Demo mode: scripted summary, no AI model"**.
 
 In demo mode, only the Ollama summary step is replaced with a deterministic scripted summary (it is **not** output from Gemma 3 4B). Parsing, the noise filter, the "Needs You" extractor, Hinglish relative-date resolution, metrics, and the grounding check all run for real.
+
+![SlothBrief demo overview showing the demo banner, sample chat selector, metrics, and Needs You section](docs/demo-overview.png)
+
+![SlothBrief Needs You cards and scripted Group Update for the Flatmates sample chat](docs/demo-needs-you.png)
 
 ### Overnight run (macOS)
 
