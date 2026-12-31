@@ -73,6 +73,18 @@ pip install -r requirements.txt
 
 Open http://localhost:8501 and upload a WhatsApp export, or try the files in `sample_data/`.
 
+### Demo mode (no Ollama required)
+
+To run the Streamlit app without Ollama (for example on Streamlit Community Cloud):
+
+```bash
+SLOTHBRIEF_DEMO=1 streamlit run slothbrief/app.py
+```
+
+Demo mode activates when `SLOTHBRIEF_DEMO=1` is set, or automatically if the local Ollama server is unreachable. It loads the three fake chats from `sample_data/` via the **Load sample chat** selector and clearly labels its output **"Demo mode: scripted summary, no AI model"**.
+
+In demo mode, only the Ollama summary step is replaced with a deterministic scripted summary (it is **not** output from Gemma 3 4B). Parsing, the noise filter, the "Needs You" extractor, Hinglish relative-date resolution, metrics, and the grounding check all run for real.
+
 ### Overnight run (macOS)
 
 ```bash
@@ -87,7 +99,7 @@ To run it daily at 7 AM, edit the paths in `com.ishaan.slothbrief.plist` (replac
 python -m pytest -v
 ```
 
-82 tests cover the parser, noise filter, action extraction, Hinglish deadline resolution, grounding check, model JSON repair retry, metrics, store deduplication and the local-network check. They do not need Ollama. `python eval.py` does need Ollama running.
+92 tests cover the parser, noise filter, action extraction, Hinglish deadline resolution, grounding check, model JSON repair retry, demo mode (including a Streamlit smoke check), metrics, store deduplication and the local-network check. They do not need Ollama. `python eval.py` does need Ollama running.
 
 ## Project structure
 
@@ -96,6 +108,7 @@ slothbrief/
   parser.py        WhatsApp .txt parser (Android, iOS, multi-line)
   noise_filter.py  Pre-filter, no LLM
   actions.py       "Needs You" rules, Hinglish dates, grounding check
+  demo.py          Demo mode detection and scripted summaries (no Ollama)
   summarizer.py    Map-reduce chunk summariser
   llm.py           Ollama client with Pydantic validation
   metrics.py       Words skipped and time saved
